@@ -144,9 +144,19 @@ async function call(payload) {
     $('title').textContent = M + '月の希望シフト';
     render();
     const done = applyAnswers(r.answers);
+    // 未提出の人は、固定休みの曜日を最初から「休み」にしておく（あとから変更できる）
+    let preset = false;
+    if (!done && Array.isArray(r.defaultOff)) {
+      for (let d = 1; d <= DAYS; d++) {
+        if (r.defaultOff[new Date(Y, M - 1, d).getDay()]) {
+          state[d] = { type: '休み', start: '10:00', end: '19:00' };
+          paint(d); preset = true;
+        }
+      }
+    }
     const dl = r.deadline ? Number(r.deadline.slice(5, 7)) + '/' + Number(r.deadline.slice(8)) : '';
     $('sub').textContent = r.name + ' さん / ' + Y + '年' + M + '月分' + (dl ? '（締切 ' + dl + '）' : '') +
-      (r.locked ? '' : done ? '（提出済み。内容を直して再提出できます）' : '（全ての日を選んでください）');
+      (r.locked ? '' : done ? '（提出済み。内容を直して再提出できます）' : preset ? '（固定休みは「休み」にしてあります。全ての日を確認してください）' : '（全ての日を選んでください）');
     if (r.locked) {
       // 締切後で提出済み → 内容は見られるが、変更はできない
       document.querySelectorAll('.day button, .day select').forEach(el => { el.disabled = true; });
