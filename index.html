@@ -19,6 +19,10 @@
   .btns button.on.ok{background:#06c755;border-color:#06c755;color:#fff}
   .btns button.on.tm{background:#1a6fd1;border-color:#1a6fd1;color:#fff}
   .btns button.on.off{background:#888;border-color:#888;color:#fff}
+  .paid{display:none;margin-top:8px}
+  .paid.show{display:block}
+  .paid button{width:100%;padding:10px 0;font-size:14px;border:1px solid #ccc;background:#fff;border-radius:8px;color:#333}
+  .paid button.on{background:#e8890c;border-color:#e8890c;color:#fff}
   .times{display:none;margin-top:8px;align-items:center;gap:6px}
   .times.show{display:flex}
   select{flex:1;padding:9px;font-size:15px;border:1px solid #ccc;border-radius:8px;background:#fff}
@@ -48,8 +52,8 @@
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
-const LIFF_ID = '2012618469-ggjBWbb4';
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbxLzzmTsjl9lKx1fIfQQXNi7hy6MBZUt5j7S4JD1_3_Hx0803A7lFAHjqpmX-UibiGcmw/exec';
+const LIFF_ID = 'ここに希望シフト用のLIFF ID';
+const GAS_URL = 'ここにGASのウェブアプリURL';
 const $ = id => document.getElementById(id);
 const WD = ['日','月','火','水','木','金','土'];
 
@@ -81,6 +85,7 @@ function render() {
         '<button type="button" data-t="時間指定" class="tm">時間指定</button>' +
         '<button type="button" data-t="休み" class="off">休み</button>' +
       '</div>' +
+      '<div class="paid"><button type="button">有給を希望する</button></div>' +
       '<div class="times"><select class="st"></select><span>〜</span><select class="en"></select></div>';
     const st = box.querySelector('.st'), en = box.querySelector('.en');
     TIMES.slice(0, -1).forEach(t => st.add(new Option(t, t)));
@@ -89,9 +94,15 @@ function render() {
     box.querySelectorAll('.btns button').forEach(b => b.addEventListener('click', () => {
       state[d] = state[d] || {};
       state[d].type = b.dataset.t;
+      if (b.dataset.t !== '休み') state[d].paid = false;
       state[d].start = st.value; state[d].end = en.value;
       paint(d);
     }));
+    box.querySelector('.paid button').addEventListener('click', () => {
+      if (!state[d] || state[d].type !== '休み') return;
+      state[d].paid = !state[d].paid;
+      paint(d);
+    });
     st.addEventListener('change', () => { if (state[d]) state[d].start = st.value; });
     en.addEventListener('change', () => { if (state[d]) state[d].end = en.value; });
     list.appendChild(box);
@@ -102,6 +113,8 @@ function paint(d) {
   const box = $('d' + d), s = state[d];
   box.querySelectorAll('.btns button').forEach(b => b.classList.toggle('on', b.dataset.t === s.type));
   box.querySelector('.times').classList.toggle('show', s.type === '時間指定');
+  box.querySelector('.paid').classList.toggle('show', s.type === '休み');
+  box.querySelector('.paid button').classList.toggle('on', s.type === '休み' && !!s.paid);
   box.classList.toggle('todo', !s.type);
 }
 
@@ -111,7 +124,7 @@ function applyAnswers(answers) {
   answers.forEach((a, i) => {
     if (!a || !a.type) return;
     const d = i + 1, box = $('d' + d);
-    state[d] = { type: a.type, start: a.start || '10:00', end: a.end || '19:00' };
+    state[d] = { type: a.type, paid: !!a.paid, start: a.start || '10:00', end: a.end || '19:00' };
     if (a.type === '時間指定') {
       box.querySelector('.st').value = state[d].start;
       box.querySelector('.en').value = state[d].end;
@@ -186,7 +199,7 @@ $('submit').addEventListener('click', async () => {
       $('d' + d).scrollIntoView({ behavior: 'smooth', block: 'center' });
       setMsg(M + '/' + d + ' の終了時間は開始より後にしてください', 'err'); return;
     }
-    entries.push({ date: Y + '-' + pad(M) + '-' + pad(d), type: s.type,
+    entries.push({ date: Y + '-' + pad(M) + '-' + pad(d), type: s.type, paid: s.type === '休み' && !!s.paid,
                    start: s.type === '時間指定' ? s.start : '', end: s.type === '時間指定' ? s.end : '' });
   }
   $('submit').disabled = true; setMsg('送信中...');
